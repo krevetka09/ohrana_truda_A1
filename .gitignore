@@ -1,0 +1,24 @@
+# Служебные файлы Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Виртуальное окружение
+venv/
+.venv/
+
+# Артефакты PyInstaller
+build/
+dist/
+
+# Пользовательские данные и настройки
+results.csv
+statistic.csv
+settings.json
+questionsA1_backup_*.csv
+
+# Служебные файлы IDE и ОС
+.idea/
+.vscode/
+Thumbs.db
+desktop.ini

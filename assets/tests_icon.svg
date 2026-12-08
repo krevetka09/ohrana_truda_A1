@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#2510B8"/>
+      <stop offset="0.52" stop-color="#5520E8"/>
+      <stop offset="1" stop-color="#A13BFA"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#6415EE"/>
+      <stop offset="1" stop-color="#8C24F5"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded-square app background -->
+  <rect x="0" y="0" width="1024" height="1024" rx="220" fill="url(#bg)"/>
+
+  <!-- Checklist card -->
+  <g transform="rotate(-4.5 512 512)">
+    <rect x="176" y="190" width="672" height="644" rx="82" fill="#FFFFFF"/>
+
+    <!-- First option -->
+    <rect x="264" y="300" width="132" height="132" rx="32"
+          fill="none" stroke="#B9A8F4" stroke-width="24"/>
+    <rect x="466" y="335" width="316" height="58" rx="29" fill="#B9A8F4"/>
+
+    <!-- Selected option -->
+    <rect x="264" y="490" width="160" height="160" rx="36" fill="url(#accent)"/>
+    <path d="M302 570 L345 608 L403 535"
+          fill="none" stroke="#FFFFFF" stroke-width="24"
+          stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="466" y="541" width="316" height="58" rx="29" fill="#A88AEF"/>
+
+    <!-- Third option -->
+    <rect x="264" y="710" width="132" height="132" rx="32"
+          fill="none" stroke="#B9A8F4" stroke-width="24"/>
+    <rect x="466" y="747" width="316" height="58" rx="29" fill="#B9A8F4"/>
+  </g>
+</svg>
