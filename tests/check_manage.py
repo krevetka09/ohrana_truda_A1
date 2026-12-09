@@ -13,10 +13,8 @@ TMP = tempfile.mkdtemp(prefix='a1_manage_')
 sys.path.insert(0, SOURCE)
 
 from app import config
-config.BASE_DIR = TMP
-config.RESULTS_FILE = os.path.join(TMP, 'results.csv')
-config.STATISTIC_FILE = os.path.join(TMP, 'statistic.csv')
-config.QUESTIONS_FILE = os.path.join(TMP, 'questionsA1.csv')
+config.set_data_dir(TMP)
+config.LOCATION_FILE = os.path.join(TMP, 'location.json')
 shutil.copy2(
     os.path.join(SOURCE, 'data', 'questionsA1.csv'), config.QUESTIONS_FILE
 )
@@ -163,7 +161,11 @@ print('PASS cancel clear keeps data')
 # --- Кнопка меню в главном окне ---
 window = MainWindow()
 assert window.btn_manage.text().strip().endswith('Управление')
-assert window.lbl_subtitle.text().startswith('База А1 · 211')
+assert window.lbl_title.full_text() == (
+    f"Тестирование по базе вопросов "
+    f"'{DataManager.get_questions_name()}'"
+)
+assert window.lbl_subtitle.text().startswith('211')
 window.close()
 print('PASS main window manage button')
 

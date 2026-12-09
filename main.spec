@@ -6,7 +6,6 @@ a = Analysis(
     pathex=[],
     binaries=[],
     datas=[
-        ('data/questionsA1.csv', 'data'),
         ('assets/app_icon.ico', 'assets'),
         ('assets/app_icon.png', 'assets'),
         ('assets/tests_icon.svg', 'assets'),

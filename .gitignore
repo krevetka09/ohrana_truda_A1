@@ -12,10 +12,12 @@ build/
 dist/
 
 # Пользовательские данные и настройки
-results.csv
-statistic.csv
-settings.json
+/results.csv
+/statistic.csv
+/settings.json
+/questionsA1.csv
 questionsA1_backup_*.csv
+*.name.txt
 
 # Служебные файлы IDE и ОС
 .idea/

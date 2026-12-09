@@ -41,12 +41,24 @@ def main():
         app.translator = translator
 
     try:
+        config.initialize_data_dir()
+    except OSError as error:
+        QMessageBox.critical(
+            None, "Ошибка",
+            "Не удалось создать папку данных:\n"
+            f"{error}\n\n"
+            f"Папка: {config.DATA_DIR}"
+        )
+        return 1
+
+    try:
         DataManager.init_files()
     except OSError as error:
         QMessageBox.critical(
             None, "Ошибка",
             "Не удалось подготовить файлы результатов:\n"
-            f"{error}"
+            f"{error}\n\n"
+            f"Папка: {config.DATA_DIR}"
         )
         return 1
 

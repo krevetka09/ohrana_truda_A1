@@ -10,10 +10,8 @@ TMP = tempfile.mkdtemp(prefix='a1_stepper_test_')
 sys.path.insert(0, SOURCE)
 
 from app import config
-config.BASE_DIR = TMP
-config.RESULTS_FILE = os.path.join(TMP, 'results.csv')
-config.STATISTIC_FILE = os.path.join(TMP, 'statistic.csv')
-config.QUESTIONS_FILE = os.path.join(TMP, 'questionsA1.csv')
+config.set_data_dir(TMP)
+config.LOCATION_FILE = os.path.join(TMP, 'location.json')
 shutil.copy2(os.path.join(SOURCE, 'data', 'questionsA1.csv'), config.QUESTIONS_FILE)
 
 from PyQt6.QtWidgets import QApplication

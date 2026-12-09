@@ -1,12 +1,13 @@
 """Окно управления данными: импорт вопросов, экспорт и очистка."""
 
 import os
+import shutil
 from datetime import datetime
 
 from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
     QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, QMessageBox,
-    QPushButton, QSpinBox, QVBoxLayout, QWidget
+    QPushButton, QScrollArea, QSpinBox, QVBoxLayout, QWidget
 )
 
 from . import config
@@ -160,6 +161,7 @@ class ManageDialog(QDialog):
 
     questions_changed = pyqtSignal()
     settings_changed = pyqtSignal()
+    data_dir_changed = pyqtSignal()
     progress_cleared = pyqtSignal()
     progress_exported = pyqtSignal(str)
 
@@ -172,6 +174,15 @@ class ManageDialog(QDialog):
         self.setMaximumWidth(820)
         self._fade_done = False
         self._build_ui()
+        screen = self.screen()
+        if screen is not None:
+            available = screen.availableGeometry()
+            max_height = max(500, available.height() - 50)
+            self.setMaximumHeight(max_height)
+            self.resize(
+                800,
+                min(920, max(560, available.height() - 80)),
+            )
         self.refresh_state(reset_settings=True)
 
     # ------------------------------------------------------------------
@@ -180,11 +191,23 @@ class ManageDialog(QDialog):
     def _build_ui(self):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        self._scroll = QScrollArea()
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self._scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        self._scroll.viewport().setStyleSheet(
+            f"background-color: {COLORS['bg']};"
+        )
+        outer.addWidget(self._scroll, 1)
 
         self._content = QWidget()
-        outer.addWidget(self._content)
+        self._scroll.setWidget(self._content)
         layout = QVBoxLayout(self._content)
-        layout.setContentsMargins(26, 22, 26, 20)
+        layout.setContentsMargins(26, 22, 26, 10)
         layout.setSpacing(13)
 
         overline = QLabel("УПРАВЛЕНИЕ")
@@ -206,6 +229,7 @@ class ManageDialog(QDialog):
         layout.addSpacing(2)
         layout.addWidget(self._build_summary())
         layout.addSpacing(2)
+        layout.addWidget(self._build_data_dir_card())
 
         self.import_card = ManageCard(
             make_icon('database', COLORS['primary'], 24), "База вопросов",
@@ -244,9 +268,14 @@ class ManageDialog(QDialog):
 
         layout.addStretch()
 
+        footer_widget = QWidget()
+        footer_outer = QVBoxLayout(footer_widget)
+        footer_outer.setContentsMargins(26, 8, 26, 20)
+        footer_outer.setSpacing(0)
+
         footer = QHBoxLayout()
         footer.setSpacing(10)
-        note = QLabel("Данные хранятся рядом с программой")
+        note = QLabel("Данные хранятся отдельно от программы")
         note.setStyleSheet(
             f"font-size: 10.5px; color: {COLORS['subtle']};"
         )
@@ -260,7 +289,8 @@ class ManageDialog(QDialog):
         self.btn_close.setMinimumWidth(112)
         self.btn_close.clicked.connect(self.accept)
         footer.addWidget(self.btn_close)
-        layout.addLayout(footer)
+        footer_outer.addLayout(footer)
+        outer.addWidget(footer_widget)
 
     def _build_summary(self):
         card = QFrame()
@@ -306,6 +336,77 @@ class ManageDialog(QDialog):
         history_block.addWidget(self.lbl_history_value)
         layout.addLayout(history_block, 1)
 
+        return card
+
+    def _build_data_dir_card(self):
+        card = QFrame()
+        card.setObjectName('Card')
+        add_shadow(card, blur=18, y_offset=4, alpha=16)
+
+        layout = QHBoxLayout(card)
+        layout.setContentsMargins(18, 13, 18, 13)
+        layout.setSpacing(14)
+
+        icon = QLabel()
+        icon.setFixedSize(48, 48)
+        icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        icon.setStyleSheet(
+            f"background-color: {COLORS['primary_soft']};"
+            "border-radius: 14px;"
+        )
+        icon.setPixmap(
+            make_icon('folder', COLORS['primary'], 24).pixmap(24, 24)
+        )
+        layout.addWidget(icon, 0, Qt.AlignmentFlag.AlignTop)
+
+        body = QVBoxLayout()
+        body.setSpacing(3)
+        heading = QLabel("Папка данных")
+        heading.setStyleSheet(
+            "font-size: 13px; font-weight: 700; color: #0F172A;"
+        )
+        self.lbl_data_dir = QLabel("—")
+        self.lbl_data_dir.setWordWrap(True)
+        self.lbl_data_dir.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.lbl_data_dir.setStyleSheet(
+            "font-size: 11px; color: #475569; font-weight: 600;"
+        )
+        hint = QLabel(
+            "Здесь хранятся база вопросов, результаты, статистика "
+            "и настройки."
+        )
+        hint.setWordWrap(True)
+        hint.setStyleSheet(
+            f"font-size: 10.5px; color: {COLORS['subtle']};"
+        )
+        body.addWidget(heading)
+        body.addWidget(self.lbl_data_dir)
+        body.addWidget(hint)
+        layout.addLayout(body, 1)
+
+        buttons = QHBoxLayout()
+        buttons.setSpacing(8)
+
+        self.btn_choose_dir = QPushButton("Выбрать папку…")
+        self.btn_choose_dir.setObjectName('SecondaryButton')
+        self.btn_choose_dir.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_choose_dir.setFixedHeight(38)
+        self.btn_choose_dir.clicked.connect(self.choose_data_dir)
+        buttons.addWidget(self.btn_choose_dir)
+
+        self.btn_default_dir = QPushButton("По умолчанию")
+        self.btn_default_dir.setObjectName('GhostButton')
+        self.btn_default_dir.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_default_dir.setFixedHeight(38)
+        self.btn_default_dir.setToolTip(
+            "Вернуть папку «Документы\\Тестирование»"
+        )
+        self.btn_default_dir.clicked.connect(self.use_default_data_dir)
+        buttons.addWidget(self.btn_default_dir)
+
+        layout.addLayout(buttons)
         return card
 
     def _build_settings_card(self):
@@ -422,7 +523,46 @@ class ManageDialog(QDialog):
                 pass
         return sum(len(result['details']) for result in results)
 
+    def _data_file_names(self):
+        return [
+            config.QUESTIONS_FILENAME,
+            os.path.splitext(config.QUESTIONS_FILENAME)[0]
+            + config.QUESTIONS_NAME_SUFFIX,
+            'results.csv',
+            'statistic.csv',
+            config.SETTINGS_FILENAME,
+        ]
+
+    def _folder_has_data(self, folder):
+        return any(
+            os.path.exists(os.path.join(folder, name))
+            for name in self._data_file_names()
+        )
+
+    def _source_data_files(self):
+        paths = [
+            config.QUESTIONS_FILE,
+            config.questions_name_path(),
+            config.RESULTS_FILE,
+            config.STATISTIC_FILE,
+            config.settings_path(),
+        ]
+        return [
+            path for path in paths
+            if path and os.path.isfile(path)
+        ]
+
+    def _refresh_data_dir_view(self):
+        current = os.path.normcase(os.path.abspath(config.DATA_DIR))
+        default = os.path.normcase(
+            os.path.abspath(config.default_data_dir())
+        )
+        self.lbl_data_dir.setText(config.DATA_DIR)
+        self.lbl_data_dir.setToolTip(config.DATA_DIR)
+        self.btn_default_dir.setEnabled(current != default)
+
     def refresh_state(self, reset_settings=False):
+        self._refresh_data_dir_view()
         questions = DataManager.load_questions()
         results = DataManager.get_all_results()
         stats = DataManager.get_statistics()
@@ -453,6 +593,115 @@ class ManageDialog(QDialog):
         else:
             self.export_card.button.setToolTip("Пока нет данных для экспорта")
             self.clear_card.button.setToolTip("История уже пуста")
+
+    # ------------------------------------------------------------------
+    # Папка данных
+    # ------------------------------------------------------------------
+    def choose_data_dir(self):
+        path = QFileDialog.getExistingDirectory(
+            self, "Выберите папку для данных", config.DATA_DIR
+        )
+        if path:
+            self.change_data_dir(path)
+
+    def use_default_data_dir(self):
+        self.change_data_dir(config.default_data_dir())
+
+    def change_data_dir(self, path):
+        """Переключает папку данных, сохраняя текущие файлы."""
+        if not path:
+            return False
+
+        target = os.path.abspath(os.path.expanduser(path))
+        current = os.path.abspath(config.DATA_DIR)
+        if os.path.normcase(target) == os.path.normcase(current):
+            self.refresh_state()
+            return False
+
+        try:
+            os.makedirs(target, exist_ok=True)
+        except OSError as error:
+            self._show_error(
+                "Не удалось выбрать папку",
+                f"Не удалось создать папку:\n{target}\n\n{error}"
+            )
+            return False
+
+        source_files = self._source_data_files()
+        target_has_data = self._folder_has_data(target)
+
+        if target_has_data:
+            if not self._ask(
+                "В папке уже есть данные",
+                f"В выбранной папке уже есть файлы программы:\n{target}",
+                "Будут использованы данные из этой папки. Текущие данные "
+                "останутся в прежней папке и не будут изменены.",
+                "Использовать эту папку",
+                icon=QMessageBox.Icon.Warning,
+            ):
+                return False
+        else:
+            if not self._ask(
+                "Сменить папку данных",
+                f"Выбрана папка:\n{target}",
+                "База вопросов, результаты, статистика и настройки будут "
+                "скопированы в неё. В прежней папке файлы останутся как "
+                "резервная копия.",
+                "Скопировать и перейти",
+            ):
+                return False
+
+            copied = []
+            try:
+                for source in source_files:
+                    destination = os.path.join(
+                        target, os.path.basename(source)
+                    )
+                    if os.path.exists(destination):
+                        continue
+                    shutil.copy2(source, destination)
+                    copied.append(destination)
+            except OSError as error:
+                for destination in copied:
+                    try:
+                        os.remove(destination)
+                    except OSError:
+                        pass
+                self._show_error(
+                    "Не удалось скопировать данные",
+                    f"Не удалось скопировать файлы в папку:\n{target}\n\n"
+                    f"{error}"
+                )
+                return False
+
+        try:
+            config.set_data_dir(target, persist=True)
+        except OSError as error:
+            config.set_data_dir(current)
+            self._show_error(
+                "Не удалось сохранить выбор папки",
+                f"Не удалось запомнить новую папку:\n{target}\n\n{error}"
+            )
+            return False
+
+        try:
+            DataManager.init_files()
+        except OSError as error:
+            config.set_data_dir(current)
+            try:
+                config.save_data_dir_location(current)
+            except OSError:
+                pass
+            self._show_error(
+                "Не удалось подготовить данные",
+                f"Не удалось создать файлы в папке:\n{target}\n\n{error}"
+            )
+            return False
+
+        config.load_settings()
+        self.refresh_state(reset_settings=True)
+        self.data_dir_changed.emit()
+        return True
 
     # ------------------------------------------------------------------
     # Параметры теста
@@ -534,7 +783,7 @@ class ManageDialog(QDialog):
     # Импорт вопросов
     # ------------------------------------------------------------------
     def _choose_import_file(self):
-        start_dir = config.BASE_DIR
+        start_dir = config.DATA_DIR
         if config.QUESTIONS_FILE:
             start_dir = os.path.dirname(config.QUESTIONS_FILE) or start_dir
 
@@ -571,7 +820,7 @@ class ManageDialog(QDialog):
         results = DataManager.get_all_results()
         informative = (
             "Текущая база вопросов будет заменена. "
-            "Её копия сохранится рядом с программой."
+            "Её копия сохранится в папке данных."
         )
         if results:
             informative += (
@@ -628,7 +877,7 @@ class ManageDialog(QDialog):
     def _choose_export_file(self):
         stamp = datetime.now().strftime('%Y-%m-%d_%H-%M')
         default_name = f"Прогресс_охрана_труда_{stamp}.zip"
-        default_path = os.path.join(config.BASE_DIR, default_name)
+        default_path = os.path.join(config.DATA_DIR, default_name)
 
         path, _ = QFileDialog.getSaveFileName(
             self, "Сохранить прогресс", default_path,

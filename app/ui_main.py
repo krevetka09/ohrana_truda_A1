@@ -41,6 +41,9 @@ class ElidedLabel(QLabel):
         self._full_text = ' '.join(str(text).split())
         self._update_elided()
 
+    def full_text(self):
+        return self._full_text
+
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self._update_elided()
@@ -319,27 +322,24 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(2, 0, 2, 0)
         layout.setSpacing(14)
 
-        logo = QLabel('А1')
+        logo = QLabel('')
         logo.setFixedSize(54, 54)
-        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         logo.setStyleSheet(
             "background: qlineargradient(x1:0, y1:0, x2:1, y2:1,"
             " stop:0 #3B82F6, stop:1 #6366F1);"
-            "color: white; border-radius: 16px;"
-            "font-size: 17px; font-weight: 700;"
+            "border-radius: 16px;"
         )
         layout.addWidget(logo)
 
         titles = QVBoxLayout()
         titles.setSpacing(1)
-        title = QLabel("Тестирование по охране труда")
-        title.setObjectName('PageTitle')
+        self.lbl_title = ElidedLabel("Тестирование по охране труда")
+        self.lbl_title.setObjectName('PageTitle')
         self.lbl_subtitle = QLabel()
         self.lbl_subtitle.setObjectName('PageSubtitle')
-        titles.addWidget(title)
+        titles.addWidget(self.lbl_title)
         titles.addWidget(self.lbl_subtitle)
-        layout.addLayout(titles)
-        layout.addStretch()
+        layout.addLayout(titles, 1)
 
         self.lbl_threshold = QLabel()
         self.lbl_threshold.setFixedHeight(44)
@@ -370,27 +370,53 @@ class MainWindow(QMainWindow):
         return header
 
     def _refresh_questions_info(self):
-        count = len(DataManager.load_questions())
-        self.lbl_subtitle.setText(
-            f"База А1 · {count} "
-            f"{plural_ru(count, ('вопрос', 'вопроса', 'вопросов'))} · "
-            f"порог {config.PASS_THRESHOLD} из {config.TOTAL_QUESTIONS}"
-        )
-        self.lbl_threshold.setText(
-            f"✓  Порог прохождения  {config.PASS_THRESHOLD} / "
-            f"{config.TOTAL_QUESTIONS}"
-        )
-        question_word = plural_ru(
-            config.TOTAL_QUESTIONS, ('вопрос', 'вопроса', 'вопросов')
-        )
-        question_adjective = (
-            'случайный' if question_word == 'вопрос' else 'случайных'
-        )
-        self.lbl_quick_description.setText(
-            f"{config.TOTAL_QUESTIONS} {question_adjective} "
-            f"{question_word} из базы. "
-            "На каждый вопрос отводится неограниченное время."
-        )
+        try:
+            questions = DataManager.load_questions()
+        except (OSError, ValueError):
+            questions = []
+        count = len(questions)
+
+        if count:
+            base_name = DataManager.get_questions_name()
+            title_text = (
+                f"Тестирование по базе вопросов '{base_name}'"
+            )
+            self.lbl_title.setText(title_text)
+            self.lbl_title.setToolTip(title_text)
+            self.lbl_subtitle.setText(
+                f"{count} "
+                f"{plural_ru(count, ('вопрос', 'вопроса', 'вопросов'))} · "
+                f"порог {config.PASS_THRESHOLD} из {config.TOTAL_QUESTIONS}"
+            )
+            self.lbl_threshold.setVisible(True)
+            self.lbl_threshold.setText(
+                f"✓  Порог прохождения  {config.PASS_THRESHOLD} / "
+                f"{config.TOTAL_QUESTIONS}"
+            )
+            question_word = plural_ru(
+                config.TOTAL_QUESTIONS, ('вопрос', 'вопроса', 'вопросов')
+            )
+            question_adjective = (
+                'случайный' if question_word == 'вопрос' else 'случайных'
+            )
+            self.lbl_quick_description.setText(
+                f"{config.TOTAL_QUESTIONS} {question_adjective} "
+                f"{question_word} из базы. "
+                "На каждый вопрос отводится неограниченное время."
+            )
+            self.btn_start.setEnabled(True)
+        else:
+            self.lbl_title.setText("Загрузите базу вопросов")
+            self.lbl_title.setToolTip("")
+            self.lbl_subtitle.setText(
+                "Импортируйте CSV-файл через «Управление»"
+            )
+            self.lbl_threshold.setVisible(False)
+            self.lbl_quick_description.setText(
+                "Чтобы начать тестирование, загрузите базу вопросов "
+                "в окне «Управление»."
+            )
+            self.btn_start.setEnabled(False)
 
     def _build_left_column(self):
         column = QWidget()
@@ -955,13 +981,22 @@ class MainWindow(QMainWindow):
         dialog = ManageDialog(self)
         dialog.questions_changed.connect(self._refresh_questions_info)
         dialog.settings_changed.connect(self._refresh_questions_info)
+        dialog.data_dir_changed.connect(self._on_data_dir_changed)
         dialog.exec()
         self._refresh_questions_info()
         self.update_statistics_view()
         dialog.deleteLater()
 
+    def _on_data_dir_changed(self):
+        self._refresh_questions_info()
+        self.update_statistics_view()
+
     def _check_questions(self):
-        if not DataManager.load_questions():
+        try:
+            questions = DataManager.load_questions()
+        except (OSError, ValueError):
+            questions = []
+        if not questions:
             QMessageBox.critical(
                 self, "Ошибка",
                 "Не удалось загрузить вопросы.\n"

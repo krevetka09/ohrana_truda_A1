@@ -20,6 +20,7 @@ class DataManager:
 
     @staticmethod
     def init_files():
+        config.ensure_data_dir()
         if not os.path.exists(config.RESULTS_FILE):
             with open(config.RESULTS_FILE, 'w', newline='', encoding='utf-8') as f:
                 writer = csv.writer(f, delimiter=';')
@@ -108,6 +109,44 @@ class DataManager:
         return DataManager.parse_questions_file(config.QUESTIONS_FILE)
 
     @staticmethod
+    def questions_name_from_path(path):
+        """Полное имя CSV-файла без расширения."""
+        return os.path.splitext(os.path.basename(path or ''))[0]
+
+    @staticmethod
+    def get_questions_name():
+        """Название текущей базы: из sidecar-файла или по имени CSV."""
+        path = config.QUESTIONS_FILE
+        if not path or not os.path.exists(path):
+            return ''
+
+        name_path = config.questions_name_path()
+        if name_path:
+            try:
+                with open(name_path, 'r', encoding='utf-8-sig') as file:
+                    name = file.readline().strip()
+                if name:
+                    return name
+            except OSError:
+                pass
+
+        return DataManager.questions_name_from_path(path)
+
+    @staticmethod
+    def _save_questions_name(target_path, source_path):
+        """Запоминает имя импортированного файла для заголовка окна."""
+        name = DataManager.questions_name_from_path(source_path)
+        name_path = (
+            os.path.splitext(target_path)[0] + config.QUESTIONS_NAME_SUFFIX
+        )
+        try:
+            with open(name_path, 'w', encoding='utf-8') as file:
+                file.write(name + '\n')
+        except OSError:
+            pass
+        return name
+
+    @staticmethod
     def import_questions(source_path):
         """Проверяет CSV и делает его текущей базой вопросов.
 
@@ -124,6 +163,7 @@ class DataManager:
         source_abs = os.path.abspath(source_path)
         target_abs = os.path.abspath(target_path)
         target_dir = os.path.dirname(target_abs)
+        config.ensure_data_dir(target_dir)
         backup_path = None
 
         if source_abs != target_abs:
@@ -154,15 +194,18 @@ class DataManager:
                         pass
 
         config.QUESTIONS_FILE = target_abs
+        name = DataManager._save_questions_name(target_abs, source_path)
         return {
             'count': len(questions),
             'path': target_abs,
-            'backup': backup_path
+            'backup': backup_path,
+            'name': name
         }
 
     @staticmethod
     def clear_progress():
         """Очищает историю прохождений и статистику."""
+        config.ensure_data_dir()
         with open(
             config.RESULTS_FILE, 'w', newline='', encoding='utf-8'
         ) as f:
@@ -212,6 +255,7 @@ class DataManager:
 
     @staticmethod
     def save_test_result(passed, details, duration='00:00'):
+        config.ensure_data_dir()
         tests = DataManager.get_all_results()
         test_id = max((t['test_id'] for t in tests), default=0) + 1
         date_str = datetime.now().strftime('%d.%m.%y %H:%M')
@@ -337,6 +381,7 @@ class DataManager:
 
     @staticmethod
     def _write_statistics(stats):
+        config.ensure_data_dir()
         rows = [(key, stats[key]) for key in DataManager.BASE_STATS if key in stats]
 
         wrong_keys = [key for key in stats if key.startswith('wrong_q_')]

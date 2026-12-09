@@ -10,9 +10,8 @@ TMP = tempfile.mkdtemp(prefix='a1_new_features_')
 sys.path.insert(0, SOURCE)
 
 from app import config
-config.BASE_DIR = TMP
-config.RESULTS_FILE = os.path.join(TMP, 'results.csv')
-config.STATISTIC_FILE = os.path.join(TMP, 'statistic.csv')
+config.set_data_dir(TMP)
+config.LOCATION_FILE = os.path.join(TMP, 'location.json')
 config.QUESTIONS_FILE = os.path.join(SOURCE, 'data', 'questionsA1.csv')
 
 from PyQt6.QtWidgets import QApplication, QMessageBox
