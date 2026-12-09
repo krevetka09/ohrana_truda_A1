@@ -699,6 +699,16 @@ class ManageDialog(QDialog):
             return False
 
         config.load_settings()
+        try:
+            question_count = len(DataManager.load_questions())
+        except (OSError, ValueError):
+            question_count = 0
+        if question_count:
+            try:
+                config.normalize_settings(question_count)
+            except OSError:
+                pass
+
         self.refresh_state(reset_settings=True)
         self.data_dir_changed.emit()
         return True

@@ -154,6 +154,20 @@ assert os.path.exists(os.path.join(target_dir, 'results.csv'))
 assert DataManager.get_all_results() == []
 print('PASS existing data directory')
 
+# --- Параметры подстраиваются под базу из выбранной папки ---
+small_dir = os.path.join(TMP, 'small_data')
+os.makedirs(small_dir)
+with open(
+    os.path.join(small_dir, 'questionsA1.csv'),
+    'w', encoding='utf-8', newline='',
+) as file:
+    file.write('Один вопрос?;_Верный;Неверный;__Норматив\n')
+
+assert dialog.change_data_dir(small_dir)
+assert (config.TOTAL_QUESTIONS, config.PASS_THRESHOLD) == (1, 1)
+assert os.path.exists(config.settings_path())
+print('PASS settings normalized for selected base')
+
 # --- Кнопка «По умолчанию» возвращает стандартную папку ---
 default_target = os.path.join(TMP, 'default_target')
 original_default = config.default_data_dir
